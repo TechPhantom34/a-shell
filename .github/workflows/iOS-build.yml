@@ -38,17 +38,30 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             build
 
-      - name: Package IPA
+      
+      - name: Locate and Package IPA
+        shell: bash
         run: |
-          APP="$RUNNER_TEMP/DerivedData/Build/Products/Debug-iphoneos/a-Shell.app"
+          set -e
+
+          PRODUCTS="$RUNNER_TEMP/DerivedData/Build/Products"
+
+          echo "Derleme çıktıları:"
+          find "$PRODUCTS" -maxdepth 4 -type d -name "*.app" -print
+
+          APP="$(find "$PRODUCTS" -maxdepth 4 -type d -name "*.app" -print -quit)"
+
+          if [ -z "$APP" ]; then
+            echo "HATA: .app dosyası bulunamadı."
+            echo "Derleme klasörünün içeriği:"
+            find "$PRODUCTS" -maxdepth 4 -print
+            exit 1
+          fi
+
+          echo "Bulunan uygulama: $APP"
+
           mkdir -p "$RUNNER_TEMP/Payload"
           cp -R "$APP" "$RUNNER_TEMP/Payload/"
-          cd "$RUNNER_TEMP"
-          zip -r a-Shell-noPython.ipa Payload
 
-      - name: Upload IPA
-        uses: actions/upload-artifact@v4
-        with:
-          name: a-Shell-IPA
-          path: ${{ runner.temp }}/a-Shell-noPython.ipa
-          if-no-files-found: error
+          cd "$RUNNER_TEMP"
+          ditto -c -k --sequesterRsrc --keepParent Payload a-Shell-noPython.ipa
